@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <title>DocTalk</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy: #0f172a;
+      --navy-light: #1e293b;
+      --navy-border: #334155;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --text-primary: #f1f5f9;
+      --text-muted: #94a3b8;
+      --bg-main: #f8fafc;
+      --bg-user-msg: #1e293b;
+      --bg-ai-msg: #ffffff;
+      --border-light: #e2e8f0;
+      --red: #ef4444;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --green: #22c55e;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font); }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-main);
+    }
+
+    /* Header */
+    .header {
+      background: var(--navy);
+      color: var(--text-primary);
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--navy-border);
+    }
+
+    .header-logo {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .header-brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .header-tagline {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    /* Layout */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: var(--navy-light);
+      border-right: 1px solid var(--navy-border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow-y: auto;
+      padding: 20px 16px;
+      gap: 16px;
+    }
+
+    .sidebar-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      border: 2px dashed var(--navy-border);
+      border-radius: 8px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.5;
+      user-select: none;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.06);
+      color: var(--text-primary);
+    }
+
+    .upload-zone svg {
+      display: block;
+      margin: 0 auto 10px;
+      opacity: 0.5;
+    }
+
+    .upload-zone.drag-over svg { opacity: 0.9; }
+
+    #file-input { display: none; }
+
+    /* Upload status */
+    .upload-status {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .upload-status.visible { display: flex; }
+
+    .doc-info {
+      background: rgba(34, 197, 94, 0.08);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+
+    .doc-info strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 2px;
+      word-break: break-all;
+    }
+
+    .doc-info-meta {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+
+    .btn-clear {
+      background: transparent;
+      border: 1px solid var(--red);
+      color: var(--red);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+      width: 100%;
+    }
+
+    .btn-clear:hover { background: rgba(239, 68, 68, 0.1); }
+
+    /* Spinner */
+    .spinner {
+      display: none;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 0;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .spinner.visible { display: flex; }
+
+    .spinner-dots {
+      display: flex;
+      gap: 4px;
+    }
+
+    .spinner-dots span {
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .spinner-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .spinner-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.7); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Upload error */
+    .upload-error {
+      display: none;
+      font-size: 12px;
+      color: var(--red);
+      padding: 8px 10px;
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      border-radius: 6px;
+    }
+
+    .upload-error.visible { display: block; }
+
+    /* Main chat area */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-main);
+    }
+
+    /* Message list */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 40px;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .empty-state svg { opacity: 0.3; }
+
+    .empty-state p {
+      font-size: 15px;
+      line-height: 1.5;
+      max-width: 300px;
+    }
+
+    /* Message bubbles */
+    .message {
+      display: flex;
+      flex-direction: column;
+      max-width: 72%;
+    }
+
+    .message.user { align-self: flex-end; align-items: flex-end; }
+    .message.ai { align-self: flex-start; align-items: flex-start; }
+    .message.error { align-self: center; align-items: center; max-width: 80%; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+
+    .message.user .bubble {
+      background: var(--bg-user-msg);
+      color: var(--text-primary);
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.ai .bubble {
+      background: var(--bg-ai-msg);
+      color: #1e293b;
+      border: 1px solid var(--border-light);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message.error .bubble {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+      font-size: 13px;
+    }
+
+    /* AI message footer */
+    .message-footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 0 2px;
+    }
+
+    .page-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      font-weight: 500;
+    }
+
+    .model-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .model-badge.groq {
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+
+    .model-badge.ollama {
+      background: #f5f3ff;
+      color: #6d28d9;
+      border: 1px solid #ddd6fe;
+    }
+
+    /* Typing indicator */
+    .typing-indicator {
+      display: none;
+      align-self: flex-start;
+      background: var(--bg-ai-msg);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      border-bottom-left-radius: 4px;
+      padding: 14px 18px;
+    }
+
+    .typing-indicator.visible { display: flex; }
+
+    .typing-dots {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .typing-dots span {
+      width: 7px;
+      height: 7px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      animation: typing 1.2s infinite;
+    }
+
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typing {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    /* Input area */
+    .input-area {
+      border-top: 1px solid var(--border-light);
+      padding: 16px 32px;
+      background: #ffffff;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    #question-input {
+      flex: 1;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: var(--font);
+      resize: none;
+      max-height: 120px;
+      line-height: 1.5;
+      outline: none;
+      transition: border-color 0.15s;
+      background: var(--bg-main);
+      color: #1e293b;
+    }
+
+    #question-input:focus { border-color: var(--accent); background: #fff; }
+    #question-input:disabled { opacity: 0.5; cursor: not-allowed; }
+    #question-input::placeholder { color: var(--text-muted); }
+
+    .btn-send {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      flex-shrink: 0;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-send:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-send:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .layout { flex-direction: column; }
+
+      .sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--navy-border);
+        padding: 12px;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 10px;
+        overflow-y: visible;
+        overflow-x: auto;
+      }
+
+      .sidebar-section-label { display: none; }
+
+      .upload-zone { min-width: 180px; padding: 14px; }
+      .upload-zone svg { display: none; }
+
+      .messages { padding: 16px; }
+      .input-area { padding: 12px 16px; }
+
+      .message { max-width: 90%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <svg class="header-logo" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="28" height="28" rx="6" fill="#3b82f6"/>
+      <path d="M7 8h14M7 12h10M7 16h12M7 20h8" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="21" cy="19" r="4" fill="#0f172a" stroke="#3b82f6" stroke-width="1.5"/>
+      <path d="M19.5 19l1 1 2-2" stroke="#3b82f6" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="header-brand">DocTalk</span>
+    <span class="header-tagline">Ask anything about your document</span>
+  </header>
+
+  <!-- Layout -->
+  <div class="layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-section-label">Document</div>
+
+        <!-- Upload zone -->
+        <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-label="Upload PDF document">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          Drop PDF here or click to upload
+          <input type="file" id="file-input" accept=".pdf,application/pdf" />
+        </div>
+
+        <!-- Spinner -->
+        <div class="spinner" id="upload-spinner">
+          <div class="spinner-dots">
+            <span></span><span></span><span></span>
+          </div>
+          Processing document...
+        </div>
+
+        <!-- Upload error -->
+        <div class="upload-error" id="upload-error" role="alert"></div>
+
+        <!-- Upload success info -->
+        <div class="upload-status" id="upload-status">
+          <div class="doc-info" id="doc-info">
+            <strong id="doc-filename"></strong>
+            <span class="doc-info-meta" id="doc-meta"></span>
+          </div>
+          <button class="btn-clear" id="btn-clear" type="button">Remove document</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Chat area -->
+    <main class="chat-area">
+      <!-- Messages -->
+      <div class="messages" id="messages">
+        <div class="empty-state" id="empty-state">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+            <polyline points="10 9 9 9 8 9"/>
+          </svg>
+          <p id="empty-state-text">Upload a PDF to get started</p>
+        </div>
+        <div class="typing-indicator" id="typing-indicator">
+          <div class="typing-dots">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Input area -->
+      <div class="input-area">
+        <textarea
+          id="question-input"
+          rows="1"
+          placeholder="Ask a question about your document"
+          disabled
+          maxlength="500"
+          aria-label="Question input"
+        ></textarea>
+        <button class="btn-send" id="btn-send" type="button" disabled aria-label="Send question">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+          Send
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const API = {
+        upload: "/api/upload",
+        ask: "/api/ask",
+        deleteSession: (id) => `/api/session/${encodeURIComponent(id)}`,
+      };
+
+      let sessionId = null;
+      let isProcessing = false;
+
+      const uploadZone = document.getElementById("upload-zone");
+      const fileInput = document.getElementById("file-input");
+      const uploadSpinner = document.getElementById("upload-spinner");
+      const uploadError = document.getElementById("upload-error");
+      const uploadStatus = document.getElementById("upload-status");
+      const docFilename = document.getElementById("doc-filename");
+      const docMeta = document.getElementById("doc-meta");
+      const btnClear = document.getElementById("btn-clear");
+      const messagesEl = document.getElementById("messages");
+      const emptyState = document.getElementById("empty-state");
+      const emptyStateText = document.getElementById("empty-state-text");
+      const typingIndicator = document.getElementById("typing-indicator");
+      const questionInput = document.getElementById("question-input");
+      const btnSend = document.getElementById("btn-send");
+
+      // Sanitise rendered text — plain-text only, no HTML
+      function sanitiseText(str) {
+        if (typeof str !== "string") return "";
+        return str.replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#x27;" }[c];
+        });
+      }
+
+      // Validate that a value is a plain array with numeric integers only
+      function validatePageList(pages) {
+        if (!Array.isArray(pages)) return [];
+        return pages
+          .filter(function (p) { return Number.isInteger(p) && p > 0 && p < 100000; })
+          .slice(0, 20);
+      }
+
+      // Validate model string against known values
+      function validateModelName(model) {
+        const allowed = ["Groq", "Ollama", "none"];
+        if (typeof model !== "string") return "none";
+        return allowed.includes(model) ? model : "none";
+      }
+
+      function showUploadError(msg) {
+        uploadError.textContent = msg;
+        uploadError.classList.add("visible");
+      }
+
+      function hideUploadError() {
+        uploadError.textContent = "";
+        uploadError.classList.remove("visible");
+      }
+
+      function setUploadState(state) {
+        // state: 'idle' | 'loading' | 'loaded'
+        uploadSpinner.classList.toggle("visible", state === "loading");
+        uploadZone.style.display = state === "loaded" ? "none" : "";
+        uploadStatus.classList.toggle("visible", state === "loaded");
+        if (state !== "loading") hideUploadError();
+      }
+
+      function enableChat() {
+        questionInput.disabled = false;
+        btnSend.disabled = false;
+        emptyStateText.textContent = "Your document is ready. Ask me anything about it.";
+        questionInput.focus();
+      }
+
+      function disableChat() {
+        questionInput.disabled = true;
+        btnSend.disabled = true;
+      }
+
+      function scrollToBottom() {
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      function addMessage(role, text, meta) {
+        // role: 'user' | 'ai' | 'error'
+        emptyState.style.display = "none";
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "message " + role;
+
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.textContent = text; // textContent, not innerHTML — safe
+
+        wrapper.appendChild(bubble);
+
+        if (role === "ai" && meta) {
+          const footer = document.createElement("div");
+          footer.className = "message-footer";
+
+          const pages = validatePageList(meta.source_pages);
+          pages.forEach(function (p) {
+            const tag = document.createElement("span");
+            tag.className = "page-tag";
+            tag.textContent = "Page " + p;
+            footer.appendChild(tag);
+          });
+
+          const modelName = validateModelName(meta.model_used);
+          if (modelName !== "none") {
+            const badge = document.createElement("span");
+            badge.className = "model-badge " + modelName.toLowerCase();
+            badge.textContent = modelName;
+            footer.appendChild(badge);
+          }
+
+          wrapper.appendChild(footer);
+        }
+
+        // Insert before typing indicator
+        messagesEl.insertBefore(wrapper, typingIndicator);
+        scrollToBottom();
+      }
+
+      function showTyping() {
+        typingIndicator.classList.add("visible");
+        scrollToBottom();
+      }
+
+      function hideTyping() {
+        typingIndicator.classList.remove("visible");
+      }
+
+      // Auto-resize textarea
+      questionInput.addEventListener("input", function () {
+        this.style.height = "auto";
+        this.style.height = Math.min(this.scrollHeight, 120) + "px";
+      });
+
+      // Upload: drag and drop
+      uploadZone.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        uploadZone.classList.add("drag-over");
+      });
+
+      uploadZone.addEventListener("dragleave", function () {
+        uploadZone.classList.remove("drag-over");
+      });
+
+      uploadZone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        uploadZone.classList.remove("drag-over");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) handleFileSelect(file);
+      });
+
+      uploadZone.addEventListener("click", function () {
+        fileInput.click();
+      });
+
+      uploadZone.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      fileInput.addEventListener("change", function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (file) handleFileSelect(file);
+        fileInput.value = "";
+      });
+
+      function handleFileSelect(file) {
+        hideUploadError();
+
+        if (!file || file.type !== "application/pdf") {
+          showUploadError("Only PDF files are accepted.");
+          return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+          showUploadError("File is too large. Maximum size is 10 MB.");
+          return;
+        }
+
+        uploadDocument(file);
+      }
+
+      async function uploadDocument(file) {
+        setUploadState("loading");
+        disableChat();
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+          const res = await fetch(API.upload, {
+            method: "POST",
+            body: formData,
+          });
+
+          const data = await res.json().catch(function () { return {}; });
+
+          if (!res.ok) {
+            const msg = (typeof data.detail === "string" && data.detail.length < 200)
+              ? data.detail
+              : "Upload failed. Please try again.";
+            setUploadState("idle");
+            showUploadError(msg);
+            return;
+          }
+
+          if (typeof data.session_id !== "string" || !data.session_id) {
+            setUploadState("idle");
+            showUploadError("Upload failed. Please try again.");
+            return;
+          }
+
+          sessionId = data.session_id;
+
+          const filename = (typeof data.filename === "string") ? data.filename : "document.pdf";
+          const pages = (Number.isInteger(data.page_count) && data.page_count > 0) ? data.page_count : 0;
+          const chunks = (Number.isInteger(data.chunk_count) && data.chunk_count > 0) ? data.chunk_count : 0;
+
+          docFilename.textContent = filename.slice(0, 80);
+          docMeta.textContent = pages + " pages · " + chunks + " chunks";
+
+          setUploadState("loaded");
+          enableChat();
+
+        } catch (err) {
+          setUploadState("idle");
+          showUploadError("Network error. Check your connection and try again.");
+        }
+      }
+
+      // Clear document
+      btnClear.addEventListener("click", async function () {
+        if (!sessionId) return;
+        const sid = sessionId;
+        sessionId = null;
+
+        try {
+          await fetch(API.deleteSession(sid), { method: "DELETE" });
+        } catch (_) {
+          // Session cleanup is best-effort
+        }
+
+        resetUI();
+      });
+
+      function resetUI() {
+        setUploadState("idle");
+        disableChat();
+
+        // Clear messages
+        const msgs = messagesEl.querySelectorAll(".message");
+        msgs.forEach(function (m) { m.remove(); });
+
+        emptyState.style.display = "";
+        emptyStateText.textContent = "Upload a PDF to get started";
+        questionInput.value = "";
+        questionInput.style.height = "auto";
+        hideTyping();
+      }
+
+      // Send question
+      async function sendQuestion() {
+        if (isProcessing || !sessionId) return;
+
+        const raw = questionInput.value;
+        const question = raw.trim();
+
+        if (!question) return;
+        if (question.length > 500) {
+          addMessage("error", "Question must not exceed 500 characters.");
+          return;
+        }
+
+        isProcessing = true;
+        btnSend.disabled = true;
+        questionInput.disabled = true;
+
+        addMessage("user", question);
+        questionInput.value = "";
+        questionInput.style.height = "auto";
+        showTyping();
+
+        try {
+          const res = await fetch(API.ask, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId, question: question }),
+          });
+
+          const data = await res.json().catch(function () { return {}; });
+          hideTyping();
+
+          if (!res.ok) {
+            const msg = (typeof data.detail === "string" && data.detail.length < 200)
+              ? data.detail
+              : "Something went wrong. Please try again.";
+
+            if (res.status === 404) {
+              sessionId = null;
+              disableChat();
+              addMessage("error", "Session expired. Please upload your document again.");
+              setUploadState("idle");
+              emptyStateText.textContent = "Upload a PDF to get started";
+            } else {
+              addMessage("error", msg);
+            }
+            return;
+          }
+
+          const answer = (typeof data.answer === "string") ? data.answer : "No response received.";
+          addMessage("ai", answer, {
+            source_pages: data.source_pages,
+            model_used: data.model_used,
+          });
+
+        } catch (err) {
+          hideTyping();
+          addMessage("error", "Network error. Check your connection and try again.");
+        } finally {
+          isProcessing = false;
+          if (sessionId) {
+            questionInput.disabled = false;
+            btnSend.disabled = false;
+            questionInput.focus();
+          }
+        }
+      }
+
+      btnSend.addEventListener("click", sendQuestion);
+
+      questionInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendQuestion();
+        }
+      });
+
+    })();
+  </script>
+</body>
+</html>
